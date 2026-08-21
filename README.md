@@ -132,9 +132,3 @@ D. 6
 | `1` / `2` / `3` / `4` | Select option A, B, C, or D for the currently visible question |
 | `Enter` | Scroll to the next question (or scroll to Submit at the end) |
 | `Shift + Enter` | Scroll to the previous question |
-
----
-
-## License
-
-This project is open source and available under the [MIT License](LICENSE).
