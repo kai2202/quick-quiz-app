@@ -19,6 +19,12 @@ export function useQuiz() {
   const [quizStartTime, setQuizStartTime] = useLocalStorageString(STORAGE_KEYS.QUIZ_START_TIME, '');
   const [quizElapsedSeconds, setQuizElapsedSeconds] = useLocalStorage(STORAGE_KEYS.QUIZ_ELAPSED_SECONDS, 0);
   const [alwaysCorrectA, setAlwaysCorrectA] = useLocalStorageBool(STORAGE_KEYS.ALWAYS_CORRECT_A, false);
+  const [quizMode, setQuizMode] = useLocalStorageString(
+    STORAGE_KEYS.QUIZ_MODE,
+    'multiple_choice',
+    ['multiple_choice', 'essay', 'combined']
+  );
+  const [essayGrades, setEssayGrades] = useLocalStorage(STORAGE_KEYS.ESSAY_GRADES, {});
   const [showResultTab, setShowResultTab] = React.useState(false);
 
   // Kiểm tra nếu đã có câu trả lời (từ phiên trước) thì hiện tab kết quả
@@ -28,8 +34,26 @@ export function useQuiz() {
     }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const getQuestionsForMode = (mode = quizMode, sourceQuestions = questions) => {
+    if (mode === 'multiple_choice') {
+      return sourceQuestions.filter((q) => (q.type || 'mc') !== 'essay');
+    }
+    if (mode === 'essay') {
+      return sourceQuestions.filter((q) => q.type === 'essay');
+    }
+    return sourceQuestions;
+  };
+
+  const activeModeCount = getQuestionsForMode(quizMode).length;
+
   // ===== Actions =====
   const switchTab = (tab) => {
+    if (tab === 'editor' && quizStartTime) {
+      return;
+    }
+    if (tab === 'quiz' && activeModeCount === 0) {
+      return;
+    }
     setCurrentTab(tab);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -40,25 +64,68 @@ export function useQuiz() {
     setShuffledOrders({});
     setQuestionOrder([]);
     setPracticeOrder([]);
+    setEssayGrades({});
     setIsPracticeMode(false);
     setQuizStartTime('');
     setQuizElapsedSeconds(0);
     setShowResultTab(false);
   };
 
+  const updateQuestionAttachments = (id, { images, attachmentUrl }) => {
+    setQuestions((prev) =>
+      prev.map((q) => {
+        if (q.id !== id) return q;
+        return {
+          ...q,
+          ...(images !== undefined ? { images: images.slice(0, 2) } : {}),
+          ...(attachmentUrl !== undefined ? { attachmentUrl } : {}),
+        };
+      })
+    );
+  };
+
+  const addEssayQuestion = (initialText = '') => {
+    const newEssay = {
+      id: 'eq_' + Date.now() + '_' + Math.random().toString(36).substr(2, 5),
+      type: 'essay',
+      text: initialText,
+      images: [],
+      attachmentUrl: null,
+    };
+    setQuestions((prev) => [...prev, newEssay]);
+    return newEssay.id;
+  };
+
+  const updateEssayQuestion = (id, fields) => {
+    setQuestions((prev) =>
+      prev.map((q) => (q.id === id ? { ...q, ...fields } : q))
+    );
+  };
+
+  const setEssayGrade = (questionId, grade) => {
+    setEssayGrades((prev) => ({
+      ...prev,
+      [questionId]: grade,
+    }));
+  };
+
   const startQuiz = (shuffleQuestions) => {
     setIsPracticeMode(false);
-    
+    const activeQuestions = getQuestionsForMode(quizMode);
+
     const newQuestionOrder = shuffleQuestions
-      ? generateShuffledQuestionOrder(questions)
-      : questions.map(q => q.id);
+      ? generateShuffledQuestionOrder(activeQuestions)
+      : activeQuestions.map((q) => q.id);
     setQuestionOrder(newQuestionOrder);
 
     const newShuffledOrders = {};
-    questions.forEach(q => {
-      newShuffledOrders[q.id] = generateShuffledOptions(alwaysCorrectA ? q.correct : null);
+    activeQuestions.forEach((q) => {
+      if ((q.type || 'mc') !== 'essay') {
+        newShuffledOrders[q.id] = generateShuffledOptions(alwaysCorrectA ? q.correct : null);
+      }
     });
     setShuffledOrders(newShuffledOrders);
+    setEssayGrades({});
 
     setQuizStartTime(Date.now().toString());
     setQuizElapsedSeconds(0);
@@ -77,18 +144,22 @@ export function useQuiz() {
 
   const retakeQuiz = (shuffleQuestions = true) => {
     setUserAnswers({});
-    
+    setEssayGrades({});
+    const activeQuestions = getQuestionsForMode(quizMode);
+
     const newQuestionOrder = shuffleQuestions
-      ? generateShuffledQuestionOrder(questions)
-      : questions.map(q => q.id);
+      ? generateShuffledQuestionOrder(activeQuestions)
+      : activeQuestions.map((q) => q.id);
     setQuestionOrder(newQuestionOrder);
-    
+
     const newShuffledOrders = {};
-    questions.forEach(q => {
-      newShuffledOrders[q.id] = generateShuffledOptions(alwaysCorrectA ? q.correct : null);
+    activeQuestions.forEach((q) => {
+      if ((q.type || 'mc') !== 'essay') {
+        newShuffledOrders[q.id] = generateShuffledOptions(alwaysCorrectA ? q.correct : null);
+      }
     });
     setShuffledOrders(newShuffledOrders);
-    
+
     setQuizStartTime(Date.now().toString());
     setQuizElapsedSeconds(0);
     setShowResultTab(false);
@@ -97,7 +168,7 @@ export function useQuiz() {
 
   const startPracticeWrong = (nextWrongIds) => {
     setIsPracticeMode(true);
-    
+
     const newPracticeOrder = [...nextWrongIds];
     for (let i = newPracticeOrder.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
@@ -106,19 +177,39 @@ export function useQuiz() {
     setPracticeOrder(newPracticeOrder);
 
     const newUserAnswers = { ...userAnswers };
-    nextWrongIds.forEach(id => { delete newUserAnswers[id]; });
+    const newEssayGrades = { ...essayGrades };
+    nextWrongIds.forEach((id) => {
+      delete newUserAnswers[id];
+      delete newEssayGrades[id];
+    });
     setUserAnswers(newUserAnswers);
+    setEssayGrades(newEssayGrades);
 
     const newShuffledOrders = { ...shuffledOrders };
-    nextWrongIds.forEach(id => { 
-      const q = questions.find(item => item.id === id);
-      newShuffledOrders[id] = generateShuffledOptions(alwaysCorrectA && q ? q.correct : null); 
+    nextWrongIds.forEach((id) => {
+      const q = questions.find((item) => item.id === id);
+      if (q && (q.type || 'mc') !== 'essay') {
+        newShuffledOrders[id] = generateShuffledOptions(alwaysCorrectA ? q.correct : null);
+      }
     });
     setShuffledOrders(newShuffledOrders);
 
     setQuizStartTime(Date.now().toString());
     setQuizElapsedSeconds(0);
     switchTab('quiz');
+  };
+
+  const cancelQuiz = () => {
+    setUserAnswers({});
+    setEssayGrades({});
+    setQuestionOrder([]);
+    setPracticeOrder([]);
+    setIsPracticeMode(false);
+    setQuizStartTime('');
+    setQuizElapsedSeconds(0);
+    setShowResultTab(false);
+    setCurrentTab('editor');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const exitPracticeMode = () => {
@@ -143,13 +234,22 @@ export function useQuiz() {
     quizElapsedSeconds,
     alwaysCorrectA,
     setAlwaysCorrectA,
+    quizMode,
+    setQuizMode,
+    essayGrades,
+    setEssayGrade,
+    activeModeCount,
     showResultTab,
 
     // Actions
     switchTab,
     clearAllQuestions,
+    updateQuestionAttachments,
+    addEssayQuestion,
+    updateEssayQuestion,
     startQuiz,
     submitQuiz,
+    cancelQuiz,
     retakeQuiz,
     startPracticeWrong,
     exitPracticeMode,

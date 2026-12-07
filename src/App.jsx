@@ -8,15 +8,35 @@ import ResultTab from './components/ResultTab/ResultTab';
 
 function App() {
   const quiz = useQuiz();
+  const [isMobile, setIsMobile] = React.useState(
+    typeof window !== 'undefined' ? window.innerWidth <= 640 : false
+  );
+
+  React.useEffect(() => {
+    const handleResize = () => setIsMobile(window.innerWidth <= 640);
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
 
   return (
     <div className="app-container">
-      <Toaster position="top-right" richColors closeButton duration={3500} />
+      <Toaster
+        position={isMobile ? 'top-center' : 'top-right'}
+        richColors
+        closeButton
+        duration={3500}
+        toastOptions={{
+          style: {
+            maxWidth: isMobile ? '92vw' : '380px',
+          },
+        }}
+      />
       <Header 
         currentTab={quiz.currentTab} 
         switchTab={quiz.switchTab} 
-        quizCount={quiz.questions.length} 
+        quizCount={quiz.activeModeCount} 
         showResultTab={quiz.showResultTab}
+        isQuizActive={!!quiz.quizStartTime}
       />
       
       <main className="main-content">
@@ -30,6 +50,11 @@ function App() {
             startQuiz={quiz.startQuiz}
             alwaysCorrectA={quiz.alwaysCorrectA}
             setAlwaysCorrectA={quiz.setAlwaysCorrectA}
+            quizMode={quiz.quizMode}
+            setQuizMode={quiz.setQuizMode}
+            updateQuestionAttachments={quiz.updateQuestionAttachments}
+            addEssayQuestion={quiz.addEssayQuestion}
+            updateEssayQuestion={quiz.updateEssayQuestion}
             isQuizActive={!!quiz.quizStartTime}
           />
         )}
@@ -45,6 +70,7 @@ function App() {
             practiceOrder={quiz.practiceOrder}
             switchTab={quiz.switchTab}
             submitQuiz={quiz.submitQuiz}
+            cancelQuiz={quiz.cancelQuiz}
             quizStartTime={quiz.quizStartTime}
           />
         )}
@@ -61,6 +87,9 @@ function App() {
             startPracticeWrong={quiz.startPracticeWrong}
             retakeQuiz={quiz.retakeQuiz}
             quizElapsedSeconds={quiz.quizElapsedSeconds}
+            quizMode={quiz.quizMode}
+            essayGrades={quiz.essayGrades}
+            setEssayGrade={quiz.setEssayGrade}
           />
         )}
       </main>

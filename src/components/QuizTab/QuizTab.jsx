@@ -7,10 +7,12 @@ import {
   Search, 
   HelpCircle,
   FileEdit,
-  AlertTriangle
+  AlertTriangle,
+  XCircle,
 } from "lucide-react";
 import "./QuizTab.css";
 import { playPopSound, playSuccessSound } from "../../utils/audio";
+import QuestionMedia from "../QuestionAttachments/QuestionMedia";
 
 export default function QuizTab({
   questions,
@@ -22,10 +24,12 @@ export default function QuizTab({
   practiceOrder,
   switchTab,
   submitQuiz,
+  cancelQuiz,
   quizStartTime,
 }) {
   const [isNavOpen, setIsNavOpen] = useState(false);
   const [isSubmitModalOpen, setIsSubmitModalOpen] = useState(false);
+  const [isCancelModalOpen, setIsCancelModalOpen] = useState(false);
   const [navFilter, setNavFilter] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [currentVisibleId, setCurrentVisibleId] = useState(null);
@@ -65,7 +69,15 @@ export default function QuizTab({
     }));
   };
 
-  const answeredCount = activeIds.filter((id) => userAnswers[id]).length;
+  const isQuestionAnswered = React.useCallback(
+    (id) => {
+      const val = userAnswers[id];
+      return typeof val === "string" ? val.trim().length > 0 : Boolean(val);
+    },
+    [userAnswers]
+  );
+
+  const answeredCount = activeIds.filter((id) => isQuestionAnswered(id)).length;
 
   const handleSubmit = () => {
     const unanswered = orderedQuestions.length - answeredCount;
@@ -135,6 +147,7 @@ export default function QuizTab({
         if (qIndex === -1) return;
 
         const q = orderedQuestions[qIndex];
+        if (q.type === "essay") return;
         const shuffleMap = shuffledOrders[q.id] || ["A", "B", "C", "D"];
         const optIdx = parseInt(e.key) - 1;
 
@@ -206,9 +219,9 @@ export default function QuizTab({
   const filteredNavQuestions = useMemo(() => {
     let filtered = orderedQuestions;
     if (navFilter === "done") {
-      filtered = filtered.filter((q) => userAnswers[q.id]);
+      filtered = filtered.filter((q) => isQuestionAnswered(q.id));
     } else if (navFilter === "undone") {
-      filtered = filtered.filter((q) => !userAnswers[q.id]);
+      filtered = filtered.filter((q) => !isQuestionAnswered(q.id));
     }
 
     if (searchQuery.trim()) {
@@ -219,7 +232,7 @@ export default function QuizTab({
       });
     }
     return filtered;
-  }, [orderedQuestions, userAnswers, navFilter, searchQuery]);
+  }, [orderedQuestions, isQuestionAnswered, navFilter, searchQuery]);
 
   let progressState = "state-1";
   if (percent === 100) progressState = "state-5";
@@ -285,14 +298,26 @@ export default function QuizTab({
               <ListFilter size={15} />
             </button>
           </div>
-          <button 
-            className="btn btn-success" 
-            onClick={handleSubmit}
-            style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}
-          >
-            <Send size={16} />
-            Nộp bài
-          </button>
+          <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+            <button
+              type="button"
+              className="btn btn-danger btn-sm"
+              onClick={() => setIsCancelModalOpen(true)}
+              style={{ display: "inline-flex", alignItems: "center", gap: "6px", padding: "9px 14px" }}
+              title="Dừng làm bài và xóa các đáp án đã chọn"
+            >
+              <XCircle size={16} />
+              Hủy làm bài
+            </button>
+            <button 
+              className="btn btn-success" 
+              onClick={handleSubmit}
+              style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}
+            >
+              <Send size={16} />
+              Nộp bài
+            </button>
+          </div>
         </div>
         <div className="energy-progress-container">
           <div
@@ -312,6 +337,7 @@ export default function QuizTab({
 
       <div className="quiz-scroll-container">
         {orderedQuestions.map((q, index) => {
+          const isEssay = q.type === "essay";
           const shuffleMap = shuffledOrders[q.id] || ["A", "B", "C", "D"];
           const displayLabels = ["A", "B", "C", "D"];
           const userChoice = userAnswers[q.id] || "";
@@ -345,37 +371,64 @@ export default function QuizTab({
               className="quiz-card"
             >
               <div className="quiz-card-header">
-                <span className="q-number-tag">{qNumLabel}</span>
+                <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap", width: "100%" }}>
+                  <span className="q-number-tag" style={{ marginBottom: 0 }}>{qNumLabel}</span>
+                  <span className={`q-type-tag ${isEssay ? "is-essay" : "is-mc"}`}>
+                    {isEssay ? "Tự luận" : "Trắc nghiệm"}
+                  </span>
+                </div>
                 <div className="q-text text-wrap-safe">{q.text}</div>
+                <QuestionMedia images={q.images} attachmentUrl={q.attachmentUrl} />
               </div>
-              <div className="quiz-options-list">
-                {displayLabels.map((label, idx) => {
-                  const originalOptKey = shuffleMap[idx];
-                  const isChecked = userChoice === originalOptKey;
+              {isEssay ? (
+                <div className="quiz-essay-answer-box">
+                  <label htmlFor={`essay-answer-${q.id}`} className="quiz-essay-label">
+                    Câu trả lời tự luận của bạn
+                  </label>
+                  <textarea
+                    id={`essay-answer-${q.id}`}
+                    className="quiz-essay-textarea"
+                    rows={5}
+                    placeholder="Nhập câu trả lời tự luận tại đây..."
+                    value={userChoice}
+                    onChange={(e) =>
+                      setUserAnswers((prev) => ({
+                        ...prev,
+                        [q.id]: e.target.value,
+                      }))
+                    }
+                  />
+                </div>
+              ) : (
+                <div className="quiz-options-list">
+                  {displayLabels.map((label, idx) => {
+                    const originalOptKey = shuffleMap[idx];
+                    const isChecked = userChoice === originalOptKey;
 
-                  return (
-                    <label
-                      key={originalOptKey}
-                      className={`quiz-option-item ${isChecked ? "selected" : ""}`}
-                    >
-                      <input
-                        type="radio"
-                        name={`quiz_choice_${q.id}`}
-                        value={originalOptKey}
-                        checked={isChecked}
-                        onChange={() =>
-                          handleSelectOption(q.id, originalOptKey)
-                        }
-                      />
-                      <div className="custom-radio"></div>
-                      <span className="option-prefix">{label}.</span>
-                      <span className="option-text-val text-wrap-safe">
-                        {q.options[originalOptKey]}
-                      </span>
-                    </label>
-                  );
-                })}
-              </div>
+                    return (
+                      <label
+                        key={originalOptKey}
+                        className={`quiz-option-item ${isChecked ? "selected" : ""}`}
+                      >
+                        <input
+                          type="radio"
+                          name={`quiz_choice_${q.id}`}
+                          value={originalOptKey}
+                          checked={isChecked}
+                          onChange={() =>
+                            handleSelectOption(q.id, originalOptKey)
+                          }
+                        />
+                        <div className="custom-radio"></div>
+                        <span className="option-prefix">{label}.</span>
+                        <span className="option-text-val text-wrap-safe">
+                          {q.options[originalOptKey]}
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           );
         })}
@@ -459,7 +512,7 @@ export default function QuizTab({
                     (oq) => oq.id === q.id,
                   );
                   const displayNum = originalGlobalIndex + 1;
-                  const isDone = !!userAnswers[q.id];
+                  const isDone = isQuestionAnswered(q.id);
                   const isCurrent = currentVisibleId === q.id;
 
                   let btnClass = "nav-q-btn";
@@ -504,6 +557,46 @@ export default function QuizTab({
                   <span className="legend-box current"></span> Đang xem
                 </span>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Cancel Confirmation Modal */}
+      {isCancelModalOpen && (
+        <div className="submit-modal-overlay" onClick={() => setIsCancelModalOpen(false)}>
+          <div className="submit-modal-content" onClick={(e) => e.stopPropagation()}>
+            <div className="submit-modal-icon-wrapper" style={{ background: "var(--danger-light)", color: "var(--danger)" }}>
+              <AlertTriangle size={32} />
+            </div>
+
+            <h3 className="submit-modal-title">Hủy phiên làm bài?</h3>
+
+            <p className="submit-modal-desc">
+              Nếu dừng làm bài ngay bây giờ, toàn bộ <strong style={{ color: "var(--danger)" }}>đáp án bạn đã chọn / đã nhập</strong> trước đó sẽ bị hủy và không được lưu lại.
+            </p>
+
+            <div className="submit-modal-actions">
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => setIsCancelModalOpen(false)}
+                style={{ flex: 1 }}
+              >
+                Tiếp tục làm bài
+              </button>
+              <button
+                type="button"
+                className="btn btn-danger"
+                onClick={() => {
+                  setIsCancelModalOpen(false);
+                  if (cancelQuiz) cancelQuiz();
+                }}
+                style={{ flex: 1, display: "inline-flex", alignItems: "center", justifyContent: "center", gap: "6px" }}
+              >
+                <XCircle size={16} />
+                Hủy & xóa đáp án
+              </button>
             </div>
           </div>
         </div>

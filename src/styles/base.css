@@ -247,9 +247,10 @@ textarea:focus {
 
 .quiz-card-header {
     display: flex;
-    align-items: flex-start;
-    gap: 16px;
-    margin-bottom: 24px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+    margin-bottom: 20px;
 }
 
 .q-number-tag {
@@ -269,7 +270,8 @@ textarea:focus {
     font-weight: 600;
     color: var(--text-main);
     line-height: 1.7;
-    flex: 1;
+    width: 100%;
+    white-space: pre-wrap;
 }
 
 .quiz-options-list {
@@ -372,6 +374,16 @@ textarea:focus {
 }
 
 /* ===== Responsive ===== */
+@media (max-width: 1024px) {
+    .app-container {
+        padding: 28px 20px;
+    }
+
+    .card {
+        padding: 24px 20px;
+    }
+}
+
 @media (max-width: 900px) {
     .editor-layout {
         grid-template-columns: 1fr;
@@ -380,54 +392,41 @@ textarea:focus {
 
 @media (max-width: 640px) {
     .app-container {
-        padding: 20px 16px;
+        padding: 16px 12px;
     }
 
-    .nav-tabs {
-        flex-direction: column;
+    .card {
+        padding: 18px 14px;
         border-radius: var(--radius-md);
-        width: 100%;
-        gap: 0;
-    }
-
-    .nav-btn {
-        border-radius: var(--radius-sm);
-        text-align: center;
-    }
-
-    .quiz-sticky-header {
-        flex-direction: column;
-        align-items: stretch;
-        gap: 16px;
-        top: 8px;
-        padding: 16px;
     }
 
     .quiz-card {
-        padding: 24px 16px;
+        padding: 20px 14px;
     }
 
     .quiz-card-header {
         flex-direction: column;
-        gap: 12px;
+        gap: 10px;
     }
 
     .q-text {
-        font-size: 1.05rem;
+        font-size: 1.02rem;
     }
 
-    .btn {
+    .form-actions .btn,
+    .bottom-actions .btn {
         width: 100%;
     }
 
     .header-actions {
         width: 100%;
+        justify-content: flex-start;
     }
 
     .card-header {
         flex-direction: column;
         align-items: flex-start;
-        gap: 16px;
+        gap: 12px;
     }
 
     .review-card-footer {

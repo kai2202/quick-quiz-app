@@ -21,9 +21,12 @@ export function parseRawQuestionsText(text) {
       }
       currentQuestion = {
         id: 'q_' + Date.now() + '_' + Math.random().toString(36).substr(2, 5) + '_' + parsedQuestions.length,
+        type: 'mc',
         text: questionMatch[1].trim(),
         options: {},
-        correct: ''
+        correct: '',
+        images: [],
+        attachmentUrl: null,
       };
       currentOptionLabel = null;
       continue;
@@ -97,12 +100,44 @@ export function validateParsedQuestions(parsed) {
  * @returns {string} Text đã serialize
  */
 export function serializeQuestionsToText(questionsArray) {
-  return questionsArray.map((q, idx) => {
-    let text = `Câu ${idx + 1}: ${q.text}\n`;
-    text += `A. ${q.options.A}${q.correct === 'A' ? ' | Đúng' : ''}\n`;
-    text += `B. ${q.options.B}${q.correct === 'B' ? ' | Đúng' : ''}\n`;
-    text += `C. ${q.options.C}${q.correct === 'C' ? ' | Đúng' : ''}\n`;
-    text += `D. ${q.options.D}${q.correct === 'D' ? ' | Đúng' : ''}\n`;
-    return text;
-  }).join('\n');
+  return questionsArray
+    .filter((q) => (q.type || 'mc') !== 'essay')
+    .map((q, idx) => {
+      let text = `Câu ${idx + 1}: ${q.text}\n`;
+      text += `A. ${q.options.A}${q.correct === 'A' ? ' | Đúng' : ''}\n`;
+      text += `B. ${q.options.B}${q.correct === 'B' ? ' | Đúng' : ''}\n`;
+      text += `C. ${q.options.C}${q.correct === 'C' ? ' | Đúng' : ''}\n`;
+      text += `D. ${q.options.D}${q.correct === 'D' ? ' | Đúng' : ''}\n`;
+      return text;
+    })
+    .join('\n');
+}
+
+/**
+ * Giữ lại ảnh, URL đính kèm và id của câu hỏi trắc nghiệm cũ khi lưu lại text hàng loạt.
+ * @param {Array} parsedQuestions
+ * @param {Array} existingMcQuestions
+ * @returns {Array}
+ */
+export function mergeParsedWithExistingAttachments(parsedQuestions, existingMcQuestions) {
+  const usedIds = new Set();
+  const normalizeText = (t) => (t || '').trim().toLowerCase();
+
+  return parsedQuestions.map((parsed, idx) => {
+    let matched = existingMcQuestions.find(
+      (old) => !usedIds.has(old.id) && normalizeText(old.text) === normalizeText(parsed.text)
+    );
+    if (!matched && existingMcQuestions[idx] && !usedIds.has(existingMcQuestions[idx].id)) {
+      matched = existingMcQuestions[idx];
+    }
+    if (!matched) return parsed;
+
+    usedIds.add(matched.id);
+    return {
+      ...parsed,
+      id: matched.id,
+      images: Array.isArray(matched.images) ? matched.images.slice(0, 2) : [],
+      attachmentUrl: matched.attachmentUrl || null,
+    };
+  });
 }

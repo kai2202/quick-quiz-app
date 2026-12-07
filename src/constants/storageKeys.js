@@ -10,4 +10,6 @@ export const STORAGE_KEYS = {
   QUIZ_START_TIME: 'quiz_app_start_time_v1',
   QUIZ_ELAPSED_SECONDS: 'quiz_app_elapsed_seconds_v1',
   ALWAYS_CORRECT_A: 'quiz_app_always_correct_a_v1',
+  QUIZ_MODE: 'quiz_app_mode_v1',
+  ESSAY_GRADES: 'quiz_app_essay_grades_v1',
 };
