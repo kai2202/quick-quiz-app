@@ -434,3 +434,19 @@ textarea:focus {
         gap: 8px;
     }
 }
+
+@media (max-width: 480px) {
+    html {
+        font-size: 14px;
+    }
+
+    .app-container {
+        padding: 12px 10px;
+    }
+}
+
+@media (max-width: 390px) {
+    html {
+        font-size: 13.5px;
+    }
+}

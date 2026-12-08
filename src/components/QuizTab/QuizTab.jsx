@@ -269,20 +269,11 @@ export default function QuizTab({
         <div className="quiz-sticky-header-top">
           <div className="sticky-info">
             <span className="quiz-title">
-              {isPracticeMode ? "Luyện tập câu sai" : "Bài làm trắc nghiệm"}
-              <span
-                style={{
-                  marginLeft: "12px",
-                  fontSize: "0.95rem",
-                  background: "rgba(255,255,255,0.15)",
-                  padding: "4px 10px",
-                  borderRadius: "6px",
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: "6px"
-                }}
-              >
-                <Clock size={15} />
+              <span className="quiz-title-text">
+                {isPracticeMode ? "Luyện tập câu sai" : "Bài làm trắc nghiệm"}
+              </span>
+              <span className="quiz-timer-pill">
+                <Clock size={14} />
                 {formatTime(elapsed)}
               </span>
             </span>
@@ -290,32 +281,33 @@ export default function QuizTab({
               className="badge badge-primary nav-toggle-btn pulse-glow"
               onClick={() => setIsNavOpen(true)}
               title="Mở danh sách câu hỏi"
-              style={{ display: "inline-flex", alignItems: "center", gap: "8px" }}
-            >
-              <span>
-                Đã trả lời: {answeredCount} / {orderedQuestions.length}
-              </span>
-              <ListFilter size={15} />
-            </button>
-          </div>
-          <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-            <button
-              type="button"
-              className="btn btn-danger btn-sm"
-              onClick={() => setIsCancelModalOpen(true)}
-              style={{ display: "inline-flex", alignItems: "center", gap: "6px", padding: "9px 14px" }}
-              title="Dừng làm bài và xóa các đáp án đã chọn"
-            >
-              <XCircle size={16} />
-              Hủy làm bài
-            </button>
-            <button 
-              className="btn btn-success" 
-              onClick={handleSubmit}
               style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}
             >
-              <Send size={16} />
-              Nộp bài
+              <span>
+                <span className="quiz-answered-prefix">Đã trả lời: </span>
+                {answeredCount}/{orderedQuestions.length}
+              </span>
+              <ListFilter size={14} />
+            </button>
+          </div>
+          <div className="quiz-sticky-actions">
+            <button
+              type="button"
+              className="btn btn-danger btn-sm quiz-cancel-btn"
+              onClick={() => setIsCancelModalOpen(true)}
+              title="Dừng làm bài và xóa các đáp án đã chọn"
+            >
+              <XCircle size={15} />
+              <span className="quiz-btn-label-full">Hủy làm bài</span>
+              <span className="quiz-btn-label-short">Hủy</span>
+            </button>
+            <button
+              className="btn btn-success quiz-submit-btn"
+              onClick={handleSubmit}
+            >
+              <Send size={15} />
+              <span className="quiz-submit-label-full">Nộp bài</span>
+              <span className="quiz-submit-label-short">Nộp</span>
             </button>
           </div>
         </div>
